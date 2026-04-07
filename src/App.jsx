@@ -1,120 +1,176 @@
 import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+
+const segments = [
+  { name: "Easton to Riegelsville", miles: "12.4", terrain: "Canal towpath · Mostly flat", difficulty: "Easy" },
+  { name: "Riegelsville to Pottstown", miles: "28", terrain: "Mixed terrain · Some hills", difficulty: "Moderate" },
+  { name: "New Hope to Bristol", miles: "26", terrain: "Canal path · Historic villages", difficulty: "Easy" },
+  { name: "Jim Thorpe to White Haven", miles: "25", terrain: "Gorge scenery · Rail trail", difficulty: "Moderate" },
+]
+
+const pois = [
+  { initial: "H", name: "Hugh Moore Park, Easton", desc: "Canal boat rides, visitor center, mule-drawn tours", color: "#E1F5EE", textColor: "#0F6E56" },
+  { initial: "L", name: "Lock 23, New Hope", desc: "Well-preserved canal lock with interpretive signage", color: "#E6F1FB", textColor: "#185FA5" },
+  { initial: "G", name: "Lehigh Gorge State Park", desc: "Dramatic cliffs, white water, Class III–IV rapids", color: "#FAEEDA", textColor: "#854F0B" },
+  { initial: "J", name: "Jim Thorpe", desc: "Victorian 'Switzerland of America' — shops, dining, hiking", color: "#EEEDFE", textColor: "#534AB7" },
+  { initial: "B", name: "Bristol Marsh", desc: "Tidal wetland, birdwatching hotspot at trail's south end", color: "#EAF3DE", textColor: "#3B6D11" },
+]
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [activeTab, setActiveTab] = useState('explore')
+  const [selectedSegment, setSelectedSegment] = useState(0)
+  const [messages, setMessages] = useState([
+    { role: 'ai', text: "Hi! I'm your D&L Trail guide. Ask me about trail conditions, history, wildlife, access points, or anything else about the Delaware & Lehigh corridor." }
+  ])
+  const [input, setInput] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const sendMessage = async (text) => {
+    const question = text || input.trim()
+    if (!question) return
+    setInput('')
+    setMessages(prev => [...prev, { role: 'user', text: question }])
+    setLoading(true)
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 
+  'Content-Type': 'application/json',
+  'x-api-key': import.meta.env.VITE_ANTHROPIC_API_KEY,
+  'anthropic-version': '2023-06-01',
+  'anthropic-dangerous-direct-browser-access': 'true',
+},
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          system: "You are a knowledgeable, friendly trail guide for the Delaware & Lehigh (D&L) National Heritage Corridor Trail in Pennsylvania — a 165-mile multi-use trail following historic canal towpaths from Bristol in Bucks County to Wilkes-Barre. You know the trail's history, its towns (Easton, New Hope, Jim Thorpe, etc.), wildlife, access points, camping, and seasonal conditions. Give concise, practical, enthusiastic answers in 2-4 sentences.",
+          messages: [{ role: 'user', content: question }]
+        })
+      })
+      const data = await res.json()
+      const reply = data.content?.find(b => b.type === 'text')?.text || 'Sorry, I could not get a response.'
+      setMessages(prev => [...prev, { role: 'ai', text: reply }])
+    } catch {
+      setMessages(prev => [...prev, { role: 'ai', text: 'Sorry, something went wrong. Please try again.' }])
+    }
+    setLoading(false)
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div style={{ maxWidth: 420, margin: '1rem auto', fontFamily: 'sans-serif', border: '1px solid #ddd', borderRadius: 12, overflow: 'hidden' }}>
+      
+      {/* Header */}
+      <div style={{ background: '#1D9E75', padding: '1rem 1.25rem', color: 'white' }}>
+        <div style={{ fontSize: 17, fontWeight: 500 }}>D&L Trail Guide</div>
+        <div style={{ fontSize: 12, opacity: 0.85, marginTop: 2 }}>Delaware & Lehigh National Heritage Corridor · 165 miles</div>
+      </div>
 
-      <div className="ticks"></div>
+      {/* Tabs */}
+      <div style={{ display: 'flex', borderBottom: '1px solid #eee' }}>
+        {['explore', 'guide', 'conditions', 'pois'].map(tab => (
+          <button key={tab} onClick={() => setActiveTab(tab)} style={{
+            flex: 1, padding: '10px 4px', fontSize: 12, textAlign: 'center', cursor: 'pointer',
+            border: 'none', background: 'none', borderBottom: activeTab === tab ? '2px solid #1D9E75' : '2px solid transparent',
+            color: activeTab === tab ? '#1D9E75' : '#888', fontWeight: activeTab === tab ? 500 : 400
+          }}>
+            {tab === 'explore' ? 'Explore' : tab === 'guide' ? 'AI Guide' : tab === 'conditions' ? 'Conditions' : 'Points of Interest'}
+          </button>
+        ))}
+      </div>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      {/* Explore Tab */}
+      {activeTab === 'explore' && (
+        <div style={{ padding: '1rem 1.25rem' }}>
+          <div style={{ fontSize: 11, fontWeight: 500, color: '#888', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Trail segments</div>
+          {segments.map((seg, i) => (
+            <div key={i} onClick={() => setSelectedSegment(i)} style={{
+              background: selectedSegment === i ? '#E1F5EE' : '#f9f9f9',
+              border: `1px solid ${selectedSegment === i ? '#1D9E75' : '#eee'}`,
+              borderRadius: 8, padding: '10px 12px', marginBottom: 8, cursor: 'pointer'
+            }}>
+              <div style={{ fontSize: 14, fontWeight: 500 }}>
+                {seg.name}
+                <span style={{
+                  fontSize: 10, padding: '2px 7px', borderRadius: 20, marginLeft: 6,
+                  background: seg.difficulty === 'Easy' ? '#EAF3DE' : '#FAEEDA',
+                  color: seg.difficulty === 'Easy' ? '#3B6D11' : '#854F0B'
+                }}>{seg.difficulty}</span>
+              </div>
+              <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>{seg.miles} mi · {seg.terrain}</div>
+            </div>
+          ))}
+          <button onClick={() => { setActiveTab('guide'); sendMessage(`Tell me about the ${segments[selectedSegment].name} segment of the D&L Trail — highlights, access points, and what to expect.`) }}
+            style={{ width: '100%', padding: 9, borderRadius: 8, border: '1px solid #1D9E75', background: 'none', color: '#1D9E75', fontSize: 13, cursor: 'pointer', marginTop: 4 }}>
+            Get AI tips for this segment ↗
+          </button>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      )}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      {/* AI Guide Tab */}
+      {activeTab === 'guide' && (
+        <div style={{ padding: '1rem 1.25rem' }}>
+          <div style={{ minHeight: 220, maxHeight: 260, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 12 }}>
+            {messages.map((msg, i) => (
+              <div key={i} style={{
+                maxWidth: '88%', padding: '9px 12px', borderRadius: 14, fontSize: 13, lineHeight: 1.5,
+                alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
+                background: msg.role === 'user' ? '#1D9E75' : '#f3f3f3',
+                color: msg.role === 'user' ? 'white' : '#333',
+                borderBottomRightRadius: msg.role === 'user' ? 4 : 14,
+                borderBottomLeftRadius: msg.role === 'ai' ? 4 : 14,
+              }}>{msg.text}</div>
+            ))}
+            {loading && <div style={{ alignSelf: 'flex-start', fontSize: 13, color: '#888', fontStyle: 'italic' }}>Thinking…</div>}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+            {['Best entry points near Easton?', 'What wildlife might I see?', 'Tips for beginners?', 'History of the canal?'].map(q => (
+              <button key={q} onClick={() => sendMessage(q)} style={{ fontSize: 11, padding: '5px 10px', borderRadius: 20, border: '1px solid #ddd', background: 'none', color: '#888', cursor: 'pointer' }}>{q}</button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendMessage()}
+              placeholder="Ask about the trail…"
+              style={{ flex: 1, padding: '8px 12px', borderRadius: 20, border: '1px solid #ddd', fontSize: 13, outline: 'none' }} />
+            <button onClick={() => sendMessage()} style={{ width: 34, height: 34, borderRadius: '50%', background: '#1D9E75', border: 'none', cursor: 'pointer', color: 'white', fontSize: 16 }}>↑</button>
+          </div>
+        </div>
+      )}
+
+      {/* Conditions Tab */}
+      {activeTab === 'conditions' && (
+        <div style={{ padding: '1rem 1.25rem' }}>
+          <div style={{ fontSize: 11, fontWeight: 500, color: '#888', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Current conditions</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
+            {[['Weather', 'Clear', '#1D9E75'], ['Temp (Easton)', '52°F', '#333'], ['Trail surface', 'Muddy', '#854F0B'], ['Last updated', 'Today', '#333']].map(([label, val, color]) => (
+              <div key={label} style={{ background: '#f9f9f9', borderRadius: 8, padding: '10px 12px', border: '1px solid #eee' }}>
+                <div style={{ fontSize: 11, color: '#888' }}>{label}</div>
+                <div style={{ fontSize: 16, fontWeight: 500, color, marginTop: 2 }}>{val}</div>
+              </div>
+            ))}
+          </div>
+          <button onClick={() => { setActiveTab('guide'); sendMessage('Given current trail conditions in early April, what gear and precautions would you recommend for the D&L Trail?') }}
+            style={{ width: '100%', padding: 9, borderRadius: 8, border: '1px solid #ddd', background: 'none', color: '#888', fontSize: 13, cursor: 'pointer' }}>
+            Ask AI about today's conditions ↗
+          </button>
+        </div>
+      )}
+
+      {/* POIs Tab */}
+      {activeTab === 'pois' && (
+        <div style={{ padding: '1rem 1.25rem' }}>
+          <div style={{ fontSize: 11, fontWeight: 500, color: '#888', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Highlights along the trail</div>
+          {pois.map((poi, i) => (
+            <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', background: '#f9f9f9', borderRadius: 8, border: '1px solid #eee', marginBottom: 8 }}>
+              <div style={{ width: 28, height: 28, borderRadius: '50%', background: poi.color, color: poi.textColor, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 500, flexShrink: 0 }}>{poi.initial}</div>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 500 }}>{poi.name}</div>
+                <div style={{ fontSize: 12, color: '#888', marginTop: 1 }}>{poi.desc}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+    </div>
   )
 }
 
