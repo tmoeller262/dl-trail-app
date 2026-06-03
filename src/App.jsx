@@ -1,28 +1,36 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
+import Map, { Marker, NavigationControl, GeolocateControl } from 'react-map-gl'
+import 'mapbox-gl/dist/mapbox-gl.css'
 
 const segments = [
-  { name: "Easton to Riegelsville", miles: "12.4", terrain: "Canal towpath · Mostly flat", difficulty: "Easy" },
-  { name: "Riegelsville to Pottstown", miles: "28", terrain: "Mixed terrain · Some hills", difficulty: "Moderate" },
-  { name: "New Hope to Bristol", miles: "26", terrain: "Canal path · Historic villages", difficulty: "Easy" },
-  { name: "Jim Thorpe to White Haven", miles: "25", terrain: "Gorge scenery · Rail trail", difficulty: "Moderate" },
+  { name: "Easton to Riegelsville", miles: "12.4", terrain: "Canal towpath · Mostly flat", difficulty: "Easy", lat: 40.6884, lng: -75.2207 },
+  { name: "Riegelsville to Pottstown", miles: "28", terrain: "Mixed terrain · Some hills", difficulty: "Moderate", lat: 40.5773, lng: -75.1946 },
+  { name: "New Hope to Bristol", miles: "26", terrain: "Canal path · Historic villages", difficulty: "Easy", lat: 40.3629, lng: -74.9496 },
+  { name: "Jim Thorpe to White Haven", miles: "25", terrain: "Gorge scenery · Rail trail", difficulty: "Moderate", lat: 40.8776, lng: -75.7357 },
 ]
 
 const pois = [
-  { initial: "H", name: "Hugh Moore Park, Easton", desc: "Canal boat rides, visitor center, mule-drawn tours", color: "#E1F5EE", textColor: "#0F6E56" },
-  { initial: "L", name: "Lock 23, New Hope", desc: "Well-preserved canal lock with interpretive signage", color: "#E6F1FB", textColor: "#185FA5" },
-  { initial: "G", name: "Lehigh Gorge State Park", desc: "Dramatic cliffs, white water, Class III–IV rapids", color: "#FAEEDA", textColor: "#854F0B" },
-  { initial: "J", name: "Jim Thorpe", desc: "Victorian 'Switzerland of America' — shops, dining, hiking", color: "#EEEDFE", textColor: "#534AB7" },
-  { initial: "B", name: "Bristol Marsh", desc: "Tidal wetland, birdwatching hotspot at trail's south end", color: "#EAF3DE", textColor: "#3B6D11" },
+  { initial: "H", name: "Hugh Moore Park, Easton", desc: "Canal boat rides, visitor center, mule-drawn tours", color: "#E1F5EE", textColor: "#0F6E56", lat: 40.6884, lng: -75.2207 },
+  { initial: "L", name: "Lock 23, New Hope", desc: "Well-preserved canal lock with interpretive signage", color: "#E6F1FB", textColor: "#185FA5", lat: 40.3629, lng: -74.9496 },
+  { initial: "G", name: "Lehigh Gorge State Park", desc: "Dramatic cliffs, white water, Class III–IV rapids", color: "#FAEEDA", textColor: "#854F0B", lat: 41.0534, lng: -75.7357 },
+  { initial: "J", name: "Jim Thorpe", desc: "Victorian 'Switzerland of America' — shops, dining, hiking", color: "#EEEDFE", textColor: "#534AB7", lat: 40.8776, lng: -75.7357 },
+  { initial: "B", name: "Bristol Marsh", desc: "Tidal wetland, birdwatching hotspot at trail's south end", color: "#EAF3DE", textColor: "#3B6D11", lat: 40.1012, lng: -74.8521 },
 ]
 
 function App() {
-  const [activeTab, setActiveTab] = useState('explore')
+  const [activeTab, setActiveTab] = useState('map')
   const [selectedSegment, setSelectedSegment] = useState(0)
+  const [selectedPoi, setSelectedPoi] = useState(null)
   const [messages, setMessages] = useState([
     { role: 'ai', text: "Hi! I'm your D&L Trail guide. Ask me about trail conditions, history, wildlife, access points, or anything else about the Delaware & Lehigh corridor." }
   ])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
+  const [viewState, setViewState] = useState({
+    latitude: 40.5,
+    longitude: -75.2,
+    zoom: 8
+  })
 
   const sendMessage = async (text) => {
     const question = text || input.trim()
@@ -33,12 +41,12 @@ function App() {
     try {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
-        headers: { 
-  'Content-Type': 'application/json',
-  'x-api-key': import.meta.env.VITE_ANTHROPIC_API_KEY,
-  'anthropic-version': '2023-06-01',
-  'anthropic-dangerous-direct-browser-access': 'true',
-},
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': import.meta.env.VITE_ANTHROPIC_API_KEY,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
         body: JSON.stringify({
           model: 'claude-sonnet-4-20250514',
           max_tokens: 1000,
@@ -57,7 +65,7 @@ function App() {
 
   return (
     <div style={{ maxWidth: 420, margin: '1rem auto', fontFamily: 'sans-serif', border: '1px solid #ddd', borderRadius: 12, overflow: 'hidden' }}>
-      
+
       {/* Header */}
       <div style={{ background: '#1D9E75', padding: '1rem 1.25rem', color: 'white' }}>
         <div style={{ fontSize: 17, fontWeight: 500 }}>D&L Trail Guide</div>
@@ -66,16 +74,60 @@ function App() {
 
       {/* Tabs */}
       <div style={{ display: 'flex', borderBottom: '1px solid #eee' }}>
-        {['explore', 'guide', 'conditions', 'pois'].map(tab => (
+        {['map', 'explore', 'guide', 'conditions', 'pois'].map(tab => (
           <button key={tab} onClick={() => setActiveTab(tab)} style={{
-            flex: 1, padding: '10px 4px', fontSize: 12, textAlign: 'center', cursor: 'pointer',
+            flex: 1, padding: '10px 2px', fontSize: 11, textAlign: 'center', cursor: 'pointer',
             border: 'none', background: 'none', borderBottom: activeTab === tab ? '2px solid #1D9E75' : '2px solid transparent',
             color: activeTab === tab ? '#1D9E75' : '#888', fontWeight: activeTab === tab ? 500 : 400
           }}>
-            {tab === 'explore' ? 'Explore' : tab === 'guide' ? 'AI Guide' : tab === 'conditions' ? 'Conditions' : 'Points of Interest'}
+            {tab === 'map' ? 'Map' : tab === 'explore' ? 'Explore' : tab === 'guide' ? 'AI Guide' : tab === 'conditions' ? 'Conditions' : 'POIs'}
           </button>
         ))}
       </div>
+
+      {/* Map Tab */}
+      {activeTab === 'map' && (
+        <div style={{ position: 'relative' }}>
+          <Map
+            {...viewState}
+            onMove={evt => setViewState(evt.viewState)}
+            style={{ width: '100%', height: 400 }}
+            mapStyle="mapbox://styles/mapbox/outdoors-v12"
+            mapboxAccessToken={import.meta.env.VITE_MAPBOX_TOKEN}
+          >
+            <NavigationControl position="top-right" />
+            <GeolocateControl
+              position="top-right"
+              trackUserLocation={true}
+              showUserHeading={true}
+            />
+            {pois.map((poi, i) => (
+              <Marker key={i} latitude={poi.lat} longitude={poi.lng} onClick={() => setSelectedPoi(poi)}>
+                <div style={{
+                  width: 28, height: 28, borderRadius: '50%',
+                  background: poi.color, color: poi.textColor,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: 13, fontWeight: 500, cursor: 'pointer',
+                  border: '2px solid white', boxShadow: '0 1px 4px rgba(0,0,0,0.2)'
+                }}>{poi.initial}</div>
+              </Marker>
+            ))}
+          </Map>
+          {selectedPoi && (
+            <div style={{
+              position: 'absolute', bottom: 16, left: 16, right: 16,
+              background: 'white', borderRadius: 10, padding: '12px 14px',
+              boxShadow: '0 2px 12px rgba(0,0,0,0.15)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start'
+            }}>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 500 }}>{selectedPoi.name}</div>
+                <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>{selectedPoi.desc}</div>
+              </div>
+              <button onClick={() => setSelectedPoi(null)} style={{ background: 'none', border: 'none', fontSize: 18, cursor: 'pointer', color: '#888', marginLeft: 8 }}>×</button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Explore Tab */}
       {activeTab === 'explore' && (
@@ -147,7 +199,7 @@ function App() {
               </div>
             ))}
           </div>
-          <button onClick={() => { setActiveTab('guide'); sendMessage('Given current trail conditions in early April, what gear and precautions would you recommend for the D&L Trail?') }}
+          <button onClick={() => { setActiveTab('guide'); sendMessage('Given current trail conditions, what gear and precautions would you recommend for the D&L Trail?') }}
             style={{ width: '100%', padding: 9, borderRadius: 8, border: '1px solid #ddd', background: 'none', color: '#888', fontSize: 13, cursor: 'pointer' }}>
             Ask AI about today's conditions ↗
           </button>
@@ -159,7 +211,7 @@ function App() {
         <div style={{ padding: '1rem 1.25rem' }}>
           <div style={{ fontSize: 11, fontWeight: 500, color: '#888', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Highlights along the trail</div>
           {pois.map((poi, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', background: '#f9f9f9', borderRadius: 8, border: '1px solid #eee', marginBottom: 8 }}>
+            <div key={i} onClick={() => { setSelectedPoi(poi); setActiveTab('map') }} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px', background: '#f9f9f9', borderRadius: 8, border: '1px solid #eee', marginBottom: 8, cursor: 'pointer' }}>
               <div style={{ width: 28, height: 28, borderRadius: '50%', background: poi.color, color: poi.textColor, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 500, flexShrink: 0 }}>{poi.initial}</div>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 500 }}>{poi.name}</div>
